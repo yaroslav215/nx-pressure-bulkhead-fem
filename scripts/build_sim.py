@@ -88,7 +88,14 @@ ss.ActiveSolution = sol
 mo = sim.ModelingObjectPropertyTables.CreateModelingObjectPropertyTable("Structural Output Requests", "NX NASTRAN - Structural", "NX NASTRAN", "Structural Output Requests1", 0)
 for k in ("Displacement - Enable", "Stress - Enable", "SPC Forces - Enable", "Applied Load - Enable"):
     mo.PropertyTable.SetBooleanPropertyValue(k, True)
+if 'err' in sys.argv[5:]:  # оценка ошибки сетки: нормы по напряжениям и по энергии деформации + энергия деформации элементов
+    for k in ("Adaptive Meshing Error - Enable", "Strain Energy - Enable"):
+        mo.PropertyTable.SetBooleanPropertyValue(k, True)
 sol.PropertyTable.SetNamedPropertyTablePropertyValue("Output Requests", mo)
+if 'p4' in sys.argv[5:]:  # CTRIA6 без жёсткости на поворот вокруг нормали: отношения пивотов до ~4e7, механизма нет -> MAXRATIO 1e9
+    pp = sim.ModelingObjectPropertyTables.CreateModelingObjectPropertyTable("Solution Parameters", "NX NASTRAN - Structural", "NX NASTRAN", "Solution Parameters1", 0)
+    pp.PropertyTable.SetBaseScalarWithDataPropertyValue("MAXRATIO", "1e9", NXOpen.Unit.Null)
+    sol.PropertyTable.SetNamedPropertyTablePropertyValue("Parameters", pp)
 step = None
 try: step = sol.GetStepByIndex(0)
 except Exception as ex:
@@ -127,10 +134,10 @@ def spc(name, objs, fixed):
 
 spc("Symmetry XY", sym_xy, (3, 4, 5))
 spc("Symmetry XZ", sym_xz, (2, 4, 6))
-spc("Fuselage end X", end, (1,))
+spc("Fuselage end X", end, (1, 5, 6))   # торец — как плоскость симметрии YZ: Tx, Ry, Rz
 
 PDESC = None
-for cand in ("2DNormalPressure", "2D3DFaceNormalPressure"):
+for cand in (("2D3DFaceNormalPressure", "2DNormalPressure") if 'p4' in sys.argv[5:] else ("2DNormalPressure", "2D3DFaceNormalPressure")):   # p4: PLOAD4 (нужно для CTRIA6, PLOAD2 их не берёт)
     try:
         b = ss.CreateBcBuilderForLoadDescriptor(cand, "probe", 0); b.Destroy(); PDESC = cand; break
     except Exception as ex: w('pdesc', cand, ex)

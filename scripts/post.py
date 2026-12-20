@@ -37,13 +37,14 @@ def close_mine():
             try: p.Close(NXOpen.BasePart.CloseWholeTree.TrueValue, NXOpen.BasePart.CloseModified.CloseModified, None)
             except Exception: pass
 for job in JOBS:
-    SIM, OUT, IT = job
+    SIM, OUT, IT = job[:3]; ONLY = job[3].split(',') if len(job) > 3 else None   # 4-е поле: номера картинок, напр. 1,2
     try:
         os.makedirs(OUT, exist_ok=True)
         sim, st = s.Parts.OpenBaseDisplay(SIM)
         sol = list(sim.Simulation.Solutions)[0]
         res = rm.CreateReferenceResult(sol.Find("Structural")); it1 = res.Find('Loadcase[1]').Find('Iteration[1]'); w('rtypes', [(x.Name, x.UserName) for x in it1.GetResultTypes()] if hasattr(it1, 'GetResultTypes') else [m for m in dir(it1) if not m.startswith('_')])
         for fname, title, rtype, comp, sect, lo, hi, deformed in RESULTS:
+            if ONLY and fname.split('_')[0] not in ONLY: continue
             rp = rm.CreateResultParameters()
             rp.SetGenericResultType(it1.GetResultTypes()[0 if rtype == 'Displacement' else 3])  # 0 = перемещение по узлам, 3 = напряжение по элементам/узлам (имена зависят от языка NX)
             rp.SetResultComponent(en(C.Result.Component, comp))

@@ -3,7 +3,7 @@
 import sys, NXOpen, NXOpen.CAE, NXOpen.UF
 s = NXOpen.Session.GetSession(); uf = NXOpen.UF.UFSession.GetUFSession()
 MASTER, FEM, TAG = sys.argv[1], sys.argv[2], sys.argv[3]
-TH = {int(a.split(':')[0]): float(a.split(':')[1]) for a in sys.argv[4:] if ':' in a}
+TH = {int(a.split(':')[0]): float(a.split(':')[1]) for a in sys.argv[4:] if ':' in a and '=' not in a}   # цвет:толщина; параметры вида key=... пропускаем
 WHO = ([a[4:] for a in sys.argv[4:] if a.startswith('who=')] or [''])[0]   # фамилия в имени коллектора
 OFF = 'offset' in sys.argv[4:]   # смещение оболочки обшивки на t/2 наружу
 SKIN = {14, 31, 44, 4, 91}
@@ -11,6 +11,8 @@ ARG = dict(a.split('=', 1) for a in sys.argv[4:] if '=' in a)
 if 'skin' in ARG: SKIN = {int(c) for c in ARG['skin'].split(',')}
 MAT = (ARG.get('mat') or 'AK4,72000,0.33,2770').split(',')   # имя, E МПа, μ, ρ кг/м3
 SIZE = ARG.get('size', '10')   # размер элемента, мм
+ZSIZE = {int(a.split(':')[0]): a.split(':')[1] for a in ARG.get('zsize', '').split(',') if ':' in a}   # свой размер для зон: цвет:мм,...
+ETYPE = ARG.get('etype', 'CTRIA3')   # CTRIA3 или CTRIA6
 log = open(FEM[:-4] + '_log.txt', 'w', encoding='utf-8')
 def w(*a): log.write(' '.join(str(x) for x in a) + '\n'); log.flush()
 
@@ -85,7 +87,7 @@ while t:
     t = uf.Obj.CycleAll(fem.Tag, t)
 w('faces after stitch', {c: len(v) for c, v in faces.items()})
 mm = fem.BaseFEModel.MeshManager
-for c in sorted(TH, key=lambda c: TH[c]):
+for c in sorted(TH, key=lambda c: (float(ZSIZE.get(c, SIZE)), TH[c])):   # мелкие зоны первыми: их узлы на общих кромках берут соседи
     tt = TH[c]; ts = ('%g' % tt)
     name = ('%s -%s' % (ts, WHO)) if WHO else '%s mm (col %d)' % (ts, c)   # как у преподавателя: «2 -Фамилия»
     pt = fem.PhysicalPropertyTables.CreatePhysicalPropertyTable("PSHELL", "NX NASTRAN - Structural", "NX NASTRAN", 'PSHELL_%s_c%d' % (ts, c), 0)
@@ -96,10 +98,10 @@ for c in sorted(TH, key=lambda c: TH[c]):
     cb.PropertyTable.SetNamedPropertyTablePropertyValue("Shell Property", pt)
     coll = cb.Commit(); cb.Destroy()
     mb = mm.CreateMesh2dBuilder(NXOpen.CAE.Mesh2d.Null)
-    mb.ElementType.ElementTypeName = "CTRIA3"
+    mb.ElementType.ElementTypeName = ETYPE
     mb.ElementType.DestinationCollector.ElementContainer = coll
     mb.ElementType.DestinationCollector.AutomaticMode = False
-    mb.PropertyTable.SetBaseScalarWithDataPropertyValue("quad mesh overall edge size", SIZE, mmU)
+    mb.PropertyTable.SetBaseScalarWithDataPropertyValue("quad mesh overall edge size", ZSIZE.get(c, SIZE), mmU)
     mb.PropertyTable.SetBooleanPropertyValue("mapped mesh option bool", True)
     if OFF and c in SKIN:  # обшивка смещается толщиной наружу; нормали элементов обшивки смотрят внутрь кабины -> знак минус
         ep = mb.ElementType.PropertyTable

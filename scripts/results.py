@@ -19,7 +19,7 @@ def centroid(eid):
     ns = bdf.elements[eid].nodes
     return np.mean([bdf.nodes[n].xyz for n in ns], axis=0)
 eid_pid = {eid: e.pid for eid, e in bdf.elements.items()}
-st = list(op2.op2_results.stress.ctria3_stress.values())[0]
+st = list((op2.op2_results.stress.ctria3_stress or op2.op2_results.stress.ctria6_stress).values())[0]   # CTRIA6: центр + 3 угла, по 2 волокна
 eids = st.element_node[:, 0]
 d = st.data[0]                        # [строка, (fiber, oxx, oyy, txy, angle, omax, omin, vm)]
 oxx, oyy, txy, omax, omin, vm = d[:, 1], d[:, 2], d[:, 3], d[:, 5], d[:, 6], d[:, 7]
@@ -29,7 +29,8 @@ mvm = None
 if len(eids) % 2 == 0 and np.all(eids[0::2] == eids[1::2]):
     mx, my, mt = (oxx[0::2] + oxx[1::2]) / 2, (oyy[0::2] + oyy[1::2]) / 2, (txy[0::2] + txy[1::2]) / 2
     mvm_e = np.sqrt(mx**2 - mx * my + my**2 + 3 * mt**2)
-    mvm = dict(zip(eids[0::2], mvm_e))
+    mvm = {}
+    for e_, v_ in zip(eids[0::2], mvm_e): mvm[e_] = max(v_, mvm.get(e_, 0))
 pids = np.array([eid_pid[e] for e in eids])
 disp = list(op2.displacements.values())[0].data[0][:, :3]
 mag = np.linalg.norm(disp, axis=1)
