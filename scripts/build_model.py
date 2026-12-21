@@ -21,6 +21,7 @@ rf, h, b, rh, rq = {"df": (150.0, 50.0, 30.0, 300.0, 200.0),
 _o = dict(a.split("=", 1) for a in sys.argv[6:] if "=" in a)   # свои размеры поверх стиля: rf=250 h=140 b=140
 rf, h, b, rh, rq = [float(_o.get(k, v)) for k, v in zip(("rf", "h", "b", "rh", "rq"), (rf, h, b, rh, rq))]
 assert h < rf, "высота стенки должна быть меньше радиуса скругления"
+BAND = float(_o.get("band", 0))   # пояс обшивки фюзеляжа у скругления с толщиной скругления, мм (0 — без пояса)
 Rf, L = D / 2, 0.45 * D
 STEP = 360.0 / N
 PHI = [STEP / 2 + STEP * i for i in range(N // 4)]
@@ -443,6 +444,13 @@ split(not_hub(skin_bodies()), z1)
 z2 = extrude(skin_edge(XF), "-2050", "3550", ax="Y", edges=True).GetBodies()[0]
 tools.append(z2)
 split(not_hub(skin_bodies()), z2)
+if BAND > 0:   # граница пояса: плоский диск x = XF + BAND (вращение отрезка вокруг X)
+    skb = new_sketch(planes["XY"], axes["X"])
+    lb = line(skb, P3(XF + BAND, rh, 0), P3(XF + BAND, Rf + 300, 0))
+    close(skb)
+    zb = revolve([lb]).GetBodies()[0]
+    tools.append(zb)
+    split(not_hub(skin_bodies()), zb)
 
 # ---------- 12. Цвета по толщинам ----------
 def rgb(c):
@@ -468,7 +476,7 @@ for bd in skin_bodies():
     if max(bb[4], bb[5]) < rh + 1:
         zone = "hub"
     else:
-        zone = "fus" if cx > XF + 0.5 else "fil" if cx > XT + 0.5 else "dome"
+        zone = "fus" if cx > XF + BAND + 0.5 else "fil" if cx > XT + 0.5 else "dome"
         if any(f - DLT - 0.3 < th < f + 0.3 for f in PHI):
             zone += "_f"
     groups.setdefault(zone, []).append(bd)
