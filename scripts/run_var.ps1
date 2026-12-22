@@ -12,7 +12,7 @@ Set-Location $fem
 $a = @("$d\$Name.prt", "$d\${Name}_fem1.fem", $Dir) + $Thick.Split(' ') + @("who=$Who", "skin=$Skin", "mat=$Mat", "size=$Size", "etype=$EType") + $(if ($ZSize) {"zsize=$ZSize"})
 if ($Offset) { $a += 'offset' }
 & "$NxBin\run_journal.exe" build_fem.py -args @a | Select -Last 1
-& "$NxBin\run_journal.exe" build_sim.py -args "$d\${Name}_fem1.fem" "$d\${Name}_sim1.sim" $Dp $Skin solve "R=$R" $(if ($Err) {'err'}) $(if ($EType -eq 'CTRIA6') {'p4'}) | Select -Last 1
+& "$NxBin\run_journal.exe" build_sim.py -args "$d\${Name}_fem1.fem" "$d\${Name}_sim1.sim" $Dp $Skin solve "R=$R" 'strain' $(if ($Err) {'err'}) $(if ($EType -eq 'CTRIA6') {'p4'}) | Select -Last 1
 Start-Sleep 10
 $t0 = Get-Date
 while (((Get-Date) - $t0).TotalSeconds -lt 7200 -and -not (Select-String -Path "$d\*.f06" -Pattern 'END OF JOB' -Quiet -ErrorAction SilentlyContinue)) { Start-Sleep 10 }

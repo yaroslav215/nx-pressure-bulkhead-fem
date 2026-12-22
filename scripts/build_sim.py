@@ -86,7 +86,7 @@ sol = ss.CreateSolution("NX NASTRAN", "Structural", "SESTATIC 101 - Single Const
 ss.ActiveSolution = sol
 # запросы вывода: перемещения, напряжения, реакции
 mo = sim.ModelingObjectPropertyTables.CreateModelingObjectPropertyTable("Structural Output Requests", "NX NASTRAN - Structural", "NX NASTRAN", "Structural Output Requests1", 0)
-for k in ("Displacement - Enable", "Stress - Enable", "SPC Forces - Enable", "Applied Load - Enable"):
+for k in ("Displacement - Enable", "Stress - Enable", "SPC Forces - Enable", "Applied Load - Enable") + (("Strain - Enable",) if "strain" in sys.argv[5:] else ()):
     mo.PropertyTable.SetBooleanPropertyValue(k, True)
 if 'err' in sys.argv[5:]:  # оценка ошибки сетки: нормы по напряжениям и по энергии деформации + энергия деформации элементов
     for k in ("Adaptive Meshing Error - Enable", "Strain Energy - Enable"):

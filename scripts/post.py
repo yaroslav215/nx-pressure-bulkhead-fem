@@ -14,7 +14,8 @@ def en(cls, *names):
         if hasattr(cls, n): return getattr(cls, n)
     raise AttributeError('%s: none of %s in %s' % (cls.__name__, names, [x for x in dir(cls) if not x.startswith('_')]))
 C = NXOpen.CAE
-W = META[1]; VAR = META[2]; ALLOW = int(META[3]); DMAX = int(META[4]); VIEW = META[5]
+W = META[1]; VAR = META[2]; ALLOW = float(META[3]); DMAX = int(META[4]); VIEW = META[5]
+EMOD = float(([m[2:] for m in META if m.startswith('E:')] or ['0'])[0])   # модуль упругости: шкала деформаций до [σ]/E
 # (имя файла, название, тип, компонент, сечение оболочки, шкала min, max, деформированный вид)
 RESULTS = [
     ('1_displacement', 'Перемещение - узловое, величина, мм', 'Displacement', 'Magnitude', None, 0, DMAX, True),
@@ -23,6 +24,9 @@ RESULTS = [
     ('4_max_shear', 'Напряжение - максимальное касательное, МПа', 'Stress', 'MaximumShear', 'Maximum', 0, ALLOW // 2, False),
     ('5_membrane_von_mises', 'Мембранные напряжения по Мизесу, МПа', 'Stress', 'VonMises', 'Middle', 0, ALLOW, False),
 ]
+if EMOD:
+    RESULTS += [('6_strain_von_mises', 'Деформация по Мизесу, мм/мм', 'Strain', 'VonMises', 'Maximum', 0, ALLOW / EMOD, False),
+                ('7_strain_worst_principal', 'Деформация - наихудшая главная, мм/мм', 'Strain', 'WorstPrincipal', 'Maximum', -ALLOW / EMOD, ALLOW / EMOD, False)]
 post = s.Post; rm = s.ResultManager
 w('enums: Spectrum', [x for x in dir(C.PostSpectrum) if not x.startswith('_')])
 w('Scale', [x for x in dir(C.PostScale) if not x.startswith('_')], 'Threshold', [x for x in dir(C.PostThreshold) if not x.startswith('_')])
@@ -46,11 +50,16 @@ for job in JOBS:
         for fname, title, rtype, comp, sect, lo, hi, deformed in RESULTS:
             if ONLY and fname.split('_')[0] not in ONLY: continue
             rp = rm.CreateResultParameters()
-            rp.SetGenericResultType(it1.GetResultTypes()[0 if rtype == 'Displacement' else 3])  # 0 = перемещение по узлам, 3 = напряжение по элементам/узлам (имена зависят от языка NX)
+            # имена типов результата зависят от языка NX (здесь русский интерфейс)
+            want_ = {'Displacement': 'Перемещение - По узлам', 'Stress': 'Напряжение - По элементам/узлам', 'Strain': 'Деформация - По элементам/узлам'}[rtype]
+            rts = [x for x in it1.GetResultTypes() if x.Name == want_]
+            if not rts: w('no result type', want_); continue
+            rp.SetGenericResultType(rts[0])
             rp.SetResultComponent(en(C.Result.Component, comp))
             if sect: rp.SetResultShellSection(en(C.ResultSection, sect))
             ra = rm.CreateResultAccess(res, rp); k = 1000.0 if rtype == 'Stress' else 1.0  # напряжения в решателе в кПа (мН/мм2)
-            line5 = 'Мин. : %.2f, Макс. : %.2f, Единицы = %s' % (ra.AskMinimum() / k, ra.AskMaximum() / k, 'МПа' if k > 1 else 'мм')
+            line5 = ('Мин. : %.2e, Макс. : %.2e, Единицы = мм/мм' % (ra.AskMinimum(), ra.AskMaximum())) if rtype == 'Strain' else \
+                    'Мин. : %.2f, Макс. : %.2f, Единицы = %s' % (ra.AskMinimum() / k, ra.AskMaximum() / k, 'МПа' if k > 1 else 'мм')
             w('mm', IT, fname, line5)
             pv = post.CreatePostviewForResult(0, res, False, rp)
             cb, _ = post.PostviewGetColorbar(pv)
