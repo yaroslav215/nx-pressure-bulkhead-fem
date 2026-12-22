@@ -24,6 +24,7 @@ _o = dict(a.split("=", 1) for a in sys.argv[6:] if "=" in a)   # свои раз
 rf, h, b, rh, rq = [float(_o.get(k, v)) for k, v in zip(("rf", "h", "b", "rh", "rq"), (rf, h, b, rh, rq))]
 assert h < rf, "высота стенки должна быть меньше радиуса скругления"
 BAND = float(_o.get("band", 0))   # пояс обшивки фюзеляжа у скругления с толщиной скругления, мм (0 — без пояса)
+DBAND = float(_o.get("dband", 0))  # такой же пояс на днище: на столько мм по радиусу от начала скругления (0 — без пояса)
 Rf, L = D / 2, 0.45 * D
 STEP = 360.0 / N
 PHI = [STEP / 2 + STEP * i for i in range(N // 4)]
@@ -453,6 +454,15 @@ if BAND > 0:   # граница пояса: плоский диск x = XF + BAN
     zb = revolve([lb]).GetBodies()[0]
     tools.append(zb)
     split(not_hub(skin_bodies()), zb)
+XD = XT
+if DBAND > 0:  # граница пояса на днище: плоский диск x = dome_x(YT - DBAND)
+    XD = dome_x(YT - DBAND)
+    skd = new_sketch(planes["XY"], axes["X"])
+    ld = line(skd, P3(XD, rh + 1, 0), P3(XD, Rf + 300, 0))
+    close(skd)
+    zd = revolve([ld]).GetBodies()[0]
+    tools.append(zd)
+    split(not_hub(skin_bodies()), zd)
 
 # ---------- 12. Цвета по толщинам ----------
 def rgb(c):
@@ -482,7 +492,7 @@ for bd in skin_bodies():
     if max(bb[4], bb[5]) < rh + 1:
         zone = "hub"
     else:
-        zone = "fus" if cx > XF + BAND + 0.5 else "fil" if cx > XT + 0.5 else "dome"
+        zone = "fus" if cx > XF + BAND + 0.5 else "fil" if cx > XD + 0.5 else "dome"
         if any(f - DLT - 0.3 < th < f + 0.3 for f in PHI):
             zone += "_f"
     groups.setdefault(zone, []).append(bd)
