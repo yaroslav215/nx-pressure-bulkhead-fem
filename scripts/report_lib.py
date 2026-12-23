@@ -103,6 +103,8 @@ def table(caption, rows, widths, size=12, bold_last_col=False):
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT if (j == 0 and i > 0) else WD_ALIGN_PARAGRAPH.CENTER
             r = p.add_run(str(val).replace('-', '−') if j else str(val)); r.font.size = Pt(size)
             r.bold = i == 0 or (bold_last_col and j == len(row) - 1)
+            p.paragraph_format.keep_with_next = i < len(rows) - 1   # ГОСТ: без разрыва – не нужна «Продолжение таблицы N»
+        t.rows[i]._tr.get_or_add_trPr().append(OxmlElement('w:cantSplit'))
     par()
     return _tab[0]
 
